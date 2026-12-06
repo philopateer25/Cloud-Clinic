@@ -1,0 +1,29 @@
+# Optional for Stage 2 - the same two containers as the manual docker commands.
+# Usage: DB_PASSWORD=change-me docker compose up -d --build
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: clinic
+      POSTGRES_DB: clinic
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [clinic-net]
+
+  app:
+    build: ./app
+    image: clinic-app:1.0
+    environment:
+      DB_HOST: db
+      DB_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "8081:5000"
+    depends_on: [db]
+    networks: [clinic-net]
+
+volumes:
+  pgdata:
+
+networks:
+  clinic-net:

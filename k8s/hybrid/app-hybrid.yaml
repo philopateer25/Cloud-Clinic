@@ -1,0 +1,55 @@
+# Stage 4 (hybrid): app Pods on minikube, database on the Stage 1 VM.
+# Runs in its own namespace so the Stage 3 setup stays intact for comparison.
+#   kubectl create namespace hybrid
+#   kubectl -n hybrid create secret generic db-secret --from-literal=password=change-me
+#   kubectl apply -f k8s/hybrid/app-hybrid.yaml
+# Set DB_HOST to your VM's host-only IP (check with `ip -4 addr` on the VM).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: clinic-app
+  namespace: hybrid
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: clinic-app
+  template:
+    metadata:
+      labels:
+        app: clinic-app
+    spec:
+      containers:
+        - name: app
+          image: clinic-app:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
+          env:
+            - name: DB_HOST
+              value: "192.168.56.10"   # the VM's IP
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-secret
+                  key: password
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 3
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: clinic-app
+  namespace: hybrid
+spec:
+  type: NodePort
+  selector:
+    app: clinic-app
+  ports:
+    - port: 80
+      targetPort: 5000
+      nodePort: 30081
