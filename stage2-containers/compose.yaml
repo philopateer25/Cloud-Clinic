@@ -1,0 +1,39 @@
+services:
+  clinic-db:
+    image: postgres:16-alpine
+    container_name: clinic-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: clinic_db
+      POSTGRES_USER: clinic_user
+      POSTGRES_PASSWORD: clinic_demo_pass
+    volumes:
+      - clinic-pgdata:/var/lib/postgresql/data
+    networks:
+      - clinic-net
+
+  clinic-web:
+    build:
+      context: ../app
+    image: clinic-app:v1
+    container_name: clinic-web
+    restart: unless-stopped
+    depends_on:
+      - clinic-db
+    ports:
+      - "8080:5000"
+    environment:
+      DB_HOST: clinic-db
+      DB_PORT: "5432"
+      DB_NAME: clinic_db
+      DB_USER: clinic_user
+      DB_PASSWORD: clinic_demo_pass
+    networks:
+      - clinic-net
+
+volumes:
+  clinic-pgdata:
+
+networks:
+  clinic-net:
+    driver: bridge

@@ -1,12 +1,10 @@
-# Stage 3: PostgreSQL inside the cluster, data on a PersistentVolumeClaim.
-# Create the secret first (never commit the password):
-#   kubectl create secret generic db-secret --from-literal=password=change-me
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: pgdata
+  name: clinic-pgdata-pvc
 spec:
-  accessModes: ["ReadWriteOnce"]
+  accessModes:
+    - ReadWriteOnce
   resources:
     requests:
       storage: 1Gi
@@ -14,49 +12,55 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: db
+  name: clinic-db
+  labels:
+    app: clinic-db
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: db
+      app: clinic-db
   template:
     metadata:
       labels:
-        app: db
+        app: clinic-db
     spec:
       containers:
         - name: postgres
-          image: postgres:16
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 5432
           env:
-            - name: POSTGRES_USER
-              value: clinic
             - name: POSTGRES_DB
-              value: clinic
+              value: clinic_db
+            - name: POSTGRES_USER
+              value: clinic_user
             - name: POSTGRES_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: db-secret
-                  key: password
+              value: clinic_demo_pass
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
           volumeMounts:
-            - name: data
+            - name: pgdata
               mountPath: /var/lib/postgresql/data
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "clinic_user", "-d", "clinic_db"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
       volumes:
-        - name: data
+        - name: pgdata
           persistentVolumeClaim:
-            claimName: pgdata
+            claimName: clinic-pgdata-pvc
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: db
+  name: clinic-db
 spec:
+  type: ClusterIP
   selector:
-    app: db
+    app: clinic-db
   ports:
     - port: 5432
       targetPort: 5432
